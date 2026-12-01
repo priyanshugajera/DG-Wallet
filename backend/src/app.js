@@ -11,8 +11,16 @@ import userRoutes from './routes/userRoutes.js';
 import assistantRoutes from './routes/assistantRoutes.js';
 import { protectWriteRequests } from './middleware/csrf.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const app = express();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const frontendDist = path.resolve(
+  __dirname,
+  '../../frontend/dist'
+);
 
 // Render runs this service behind one reverse proxy. Trust that hop so
 // Express and express-rate-limit can determine the originating client IP.
@@ -59,6 +67,19 @@ app.use('/api/wallet/top-up', transferLimiter);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/assistant', assistantRoutes);
+
+// Serve React frontend from the same Render service
+app.use(express.static(frontendDist));
+
+// React Router fallback
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+    return next();
+  }
+
+  res.sendFile(path.join(frontendDist, 'index.html'));
+});
+
 app.use(notFound);
 app.use(errorHandler);
 
